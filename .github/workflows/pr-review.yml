@@ -1,0 +1,108 @@
+name: Claude Code PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get PR information
+        id: pr_info
+        run: |
+          echo "PR_NUMBER=${{ github.event.pull_request.number }}" >> $GITHUB_OUTPUT
+          echo "PR_TITLE=${{ github.event.pull_request.title }}" >> $GITHUB_OUTPUT
+          echo "PR_BASE=${{ github.event.pull_request.base.ref }}" >> $GITHUB_OUTPUT
+
+      - name: Get commits count
+        run: |
+          COMMITS=$(curl -s "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            | jq length)
+          echo "COMMITS_COUNT=$COMMITS" >> $GITHUB_OUTPUT
+
+      - name: Get changed files
+        run: |
+          curl -s "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            | jq '.[] | {filename, status, additions, deletions}' > changed_files.json
+          echo "FILES_COUNT=$(cat changed_files.json | jq length)" >> $GITHUB_OUTPUT
+
+      - name: Post initial review comment
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          curl -s -X POST "https://api.github.com/repos/${{ github.repository }}/issues/$PR_NUMBER/comments" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d "{
+              \"body\": \"## 🤖 Claude Code 自动化审查\n\n### 拉取请求信息\n\n| 项目 | 值 |\n|------|-----|\n| **标题** | $PR_TITLE |\n| **目标分支** | $PR_BASE |\n| **PR 编号** | #$PR_NUMBER |\n\n\n---\n\n\n### 审查状态\n\n此拉取请求已触发 Claude Code 自动化代码审查流程。\n\n审查内容包括：\n- ✅ 代码质量检查\n- ✅ 潜在漏洞扫描  \n- ✅ 最佳实践建议\n\n---\n\n**注意**: 这是一项自动化检查，仅提供代码质量建议。最终决策请结合人工审查。\n\n*由 Claude Code 自动化工作流生成*\"\n            }"
+
+      - name: Get diff for review
+        run: |
+          curl -s "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github.v3+json" \
+            | jq -r '.diff' > pr.diff
+          echo "DIFF_SIZE=$(wc -c < pr.diff)" >> $GITHUB_OUTPUT
+
+      - name: Claude API Review
+        if: env.DIFF_SIZE != '0'
+        run: |
+          if [ -s pr.diff ]; then
+            DIFF_CONTENT=$(cat pr.diff | head -c 10000)
+
+            REVIEW_RESPONSE=$(curl -s -X POST "https://api.minimax.chat/v1/text/chatcompletion_pro" \
+              -H "Authorization: Bearer ${{ secrets.MINMAX_API_KEY }}" \
+              -H "Content-Type: application/json" \
+              -d "{
+                \"model\": \"abab6.5s-chat\",
+                \"messages\": [
+                  {
+                    \"role\": \"user\",
+                    \"content\": \"请审查以下代码变更，提供代码质量建议和潜在漏洞提示。专注于实际问题的发现，不要重复描述显而易见的内容。回复要简洁。\n\n代码差异：\n$DIFF_CONTENT\",
+                    \"sender_name\": \"用户\",
+                    \"sender_type\": \"USER\"
+                  }
+                ],
+                \"bot_setting\": [
+                  {
+                    \"bot_name\": \"代码审查助手\",
+                    \"content\": \"你是一个专业的代码审查助手，负责审查代码变更的质量和安全性。给出简洁具体的建议，突出重点问题。\"
+                  }
+                ],
+                \"reply_constraints\": {
+                  \"reply_length\": \"short\",
+                  \"sender_type\": \"BOT\",
+                  \"sender_name\": \"代码审查助手\"
+                }
+              }")
+
+            echo "$REVIEW_RESPONSE" > review_response.json
+          fi
+
+      - name: Post review comment
+        if: env.DIFF_SIZE != '0'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f review_response.json ]; then
+            REVIEW_TEXT=$(cat review_response.json | jq -r '.choices[0].messages[0].text // empty')
+
+            if [ -n "$REVIEW_TEXT" ]; then
+              curl -s -X POST "https://api.github.com/repos/${{ github.repository }}/issues/$PR_NUMBER/comments" \
+                -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+                -H "Content-Type: application/json" \
+                -d "{
+                  \"body\": \"## 🔍 Claude Code 审查结果\n\n### 代码审查建议\n\n$REVIEW_TEXT\n\n---\n\n*由 Claude Code 自动化工作流生成*\"
+                }"
+            fi
+          fi
