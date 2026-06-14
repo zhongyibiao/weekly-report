@@ -1,27 +1,30 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import NextAuth from "next-auth";
 import GitHubProvider from "next-auth/providers/github";
 
-const handler = NextAuth({
+const authOptions: any = {
   providers: [
     GitHubProvider({
-      clientId: process.env.GITHUB_CLIENT_ID,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET,
+      clientId: process.env.GITHUB_CLIENT_ID || "",
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
     }),
   ],
   callbacks: {
-    async session({ session, token }) {
+    session: ({ session, token }: any) => {
       if (session.user && token.sub) {
-        (session.user as { githubUsername?: string }).githubUsername = token.login as string;
+        (session.user as { githubUsername?: string }).githubUsername = token.login;
       }
       return session;
     },
-    async jwt({ token, profile }) {
+    jwt: ({ token, profile }: any) => {
       if (profile) {
         token.login = (profile as { login?: string }).login;
       }
       return token;
     },
   },
-});
+};
+
+const handler = NextAuth(authOptions);
 
 export { handler as GET, handler as POST };

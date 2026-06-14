@@ -2,7 +2,7 @@ echo "Running pre-commit checks..."
 
 # Run lint with auto-fix
 echo "Running ESLint with auto-fix..."
-npx next lint --fix 2>&1 || true
+npx eslint . --ext .ts,.tsx --fix 2>&1 || true
 
 # Run TypeScript type check
 echo "Running TypeScript type check..."

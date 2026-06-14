@@ -32,7 +32,12 @@ npm run dev      # 启动开发服务器
 npm run build    # 生产构建
 npm run start    # 启动生产服务器
 npm run lint     # 代码检查
+./scripts/generate-report.sh  # 生成周报
 ```
+
+## Skills
+
+- `/weekly-report` — 生成本周周报（需先完成 GitHub OAuth 登录）
 
 ## Architecture
 

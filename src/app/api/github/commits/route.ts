@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { type NextRequest } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { fetchWeeklyCommits, tagCommits } from "@/lib/github";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(authOptions) as any;
     if (!session?.user?.githubUsername) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }

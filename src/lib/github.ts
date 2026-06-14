@@ -2,7 +2,26 @@ import type { GitHubCommit, GitHubRepository, WorkType } from "@/types/github";
 
 const GITHUB_API = "https://api.github.com";
 
-export function getWeekBounds(): { start: Date; end: Date } {
+export function getWeekBounds(): { start: string; end: string } {
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  monday.setHours(0, 0, 0, 0);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  return {
+    start: monday.toISOString().split("T")[0],
+    end: sunday.toISOString().split("T")[0],
+  };
+}
+
+function getWeekBoundsInternal(): { start: Date; end: Date } {
   const now = new Date();
   const dayOfWeek = now.getDay();
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
@@ -42,7 +61,7 @@ export async function fetchWeeklyCommits(
   _weekStart: string,
   _weekEnd: string
 ): Promise<GitHubCommit[]> {
-  const { start, end } = getWeekBounds();
+  const { start, end } = getWeekBoundsInternal();
 
   // Get user's repositories
   const reposResponse = await fetch(`${GITHUB_API}/user/repos?per_page=100&sort=updated`, {
