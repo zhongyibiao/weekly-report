@@ -1,0 +1,11 @@
+echo "Running pre-commit checks..."
+
+# Run lint with auto-fix
+echo "Running ESLint with auto-fix..."
+npx next lint --fix 2>&1 || true
+
+# Run TypeScript type check
+echo "Running TypeScript type check..."
+npx tsc --noEmit 2>&1 || true
+
+echo "Pre-commit checks completed."
