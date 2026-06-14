@@ -35,9 +35,31 @@ npm run lint     # 代码检查
 ./scripts/generate-report.sh  # 生成周报
 ```
 
-## Skills
+## 周报生成 (/weekly-report)
 
-- `/weekly-report` — 生成本周周报（需先完成 GitHub OAuth 登录）
+在任何 Claude Code session 中，输入 `@weekly-report` 可以触发周报生成流程。
+
+### 执行步骤
+1. 检查开发服务器是否运行，启动（如需要）
+2. 调用 `/api/github/commits` 获取本周 GitHub 提交记录
+3. 调用 `/api/summary` 生成 AI 摘要
+4. 在浏览器打开报告页面
+5. 显示可分享的 URL
+
+### 使用方式
+```
+@weekly-report 生成本周周报
+```
+
+### 前提条件
+- 开发服务器运行中（端口 3001）
+- 已完成 GitHub OAuth 登录
+- `.env.local` 中配置了 `GITHUB_TOKEN` 和 `MINMAX_TOKEN`
+
+### API 端点
+- `GET /api/github/commits` — 获取本周提交记录（需登录）
+- `POST /api/summary` — 生成 AI 摘要
+- `POST /api/goals` — 保存周报到本地
 
 ## Architecture
 
